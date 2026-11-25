@@ -172,6 +172,8 @@ interface MockState {
   statusItems: StatusBarItem[];
   treeViews: Array<{ id: string; provider: unknown; disposed: boolean }>;
   configListeners: Set<Listener<{ affectsConfiguration(section: string): boolean }>>;
+  /** What `window.visibleTextEditors` returns; tests set it. */
+  visibleTextEditors: Array<{ document: { uri: Uri } }>;
 }
 
 export interface TextDocumentContentProvider {
@@ -222,6 +224,7 @@ const fresh = (): MockState => ({
   statusItems: [],
   treeViews: [],
   configListeners: new Set(),
+  visibleTextEditors: [],
 });
 
 export const mock: MockState & { reset(): void } = Object.assign(fresh(), {
@@ -239,6 +242,9 @@ const record =
   };
 
 export const window = {
+  get visibleTextEditors(): Array<{ document: { uri: Uri } }> {
+    return mock.visibleTextEditors;
+  },
   showInformationMessage: record('info'),
   showWarningMessage: record('warning'),
   showErrorMessage: record('error'),

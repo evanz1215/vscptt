@@ -20,7 +20,7 @@
 3. 在「看板」檢視可展開「我的最愛」、「熱門看板」與「已開啟的看板」；「熱門看板」預設收合，展開時才向 PTT 讀取。「PTT: 開啟看板…」可用名稱開啟任何看板。
 4. 點文章開啟唯讀文件；右鍵可複製文章代碼或網址，或在瀏覽器開啟。
 5. 「PTT: 以文章代碼或網址開啟…」：貼上文章網址、`#AID (看板)` 或只有 `#AID`（會再問看板）就直接開文章。
-6. 文章分頁：開頭有推、噓、→ 的統計；「篩選推文…」（分頁右上的漏斗）可只看某個人的推文並跳過去，原 PO 排第一；按「重新整理這篇文章」後，有新推文會提示，並可跳到第一則新推文。
+6. 文章分頁：開頭有推、噓、→ 的統計；「篩選推文…」（分頁右上的漏斗）可只看某個人的推文並跳過去，原 PO 排第一；按「重新整理這篇文章」後，有新推文會提示，並可跳到第一則新推文。設定 `vscptt.article.autoRefreshSeconds` 後會定時重新讀取看得到的文章分頁，有新推文一樣會提示。
 7. 「搜尋同標題文章」（文章右鍵，或文章分頁的 … 選單）：去掉 `Re:`／`Fw:` 後用標題搜尋同一串。
 8. 搜尋：點看板旁的放大鏡（或「PTT: 搜尋看板…」），選標題關鍵字、作者或推文數（負數搜噓文數），結果會出現在「搜尋結果」群組，可載入更多、開文章、移除；登出時清除。
 
@@ -37,6 +37,7 @@
 | `vscptt.connection.stepTimeoutMs`                                                             | 見 package.json | 單一步驟逾時                                                                                      |
 | `vscptt.connection.keepAliveSeconds`                                                          | 見 package.json | 保持連線間隔（0 關閉）                                                                            |
 | `vscptt.article.maxPages`                                                                     | 30              | 一篇文章最多讀幾個畫面                                                                            |
+| `vscptt.article.autoRefreshSeconds`                                                           | `0`             | 每隔幾秒自動重新讀取看得到的文章分頁（0 關閉，最少 5 秒）；改了立即生效                           |
 | `vscptt.search.maxSaved`                                                                      | 10              | 「搜尋結果」最多保留幾組搜尋                                                                      |
 | `vscptt.preview.images`                                                                       | true            | 滑鼠停在文章裡的圖片連結上時顯示預覽（圖片由 VS Code 直接向圖片網站下載，對方會看到你的網路位址） |
 | `vscptt.cache.latestPageSeconds` / `olderPageSeconds` / `articleSeconds` / `favoritesSeconds` | 見 package.json | 各類快取秒數                                                                                      |

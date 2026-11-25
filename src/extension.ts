@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import type { Transport } from './core/transport/transport';
 import { ARTICLE_SCHEME, ArticleContentProvider } from './vscode/articleProvider';
+import { ArticleAutoRefresh } from './vscode/autoRefresh';
 import { BoardsTreeProvider } from './vscode/boardsTree';
 import { registerCommands } from './vscode/commands';
 import { ConnectionManager } from './vscode/connection';
@@ -49,6 +50,13 @@ export function createExtension(
     (message) => ui.showError(message)
   );
   const statusBar = new StatusBarController(connection);
+  const autoRefresh = new ArticleAutoRefresh({
+    seconds: () => currentSettings().articleAutoRefreshSeconds,
+    ready: () => connection.state === 'ready',
+    visible: () => vscode.window.visibleTextEditors.map((e) => e.document.uri),
+    refresh: (uri) => articles.refresh(uri),
+    isReading: (uri) => articles.isReading(uri),
+  });
   const output = vscode.window.createOutputChannel('PTT');
   setErrorLogger((text) => output.appendLine(text));
 
@@ -63,6 +71,13 @@ export function createExtension(
     tree,
     articles,
     statusBar,
+    autoRefresh,
+    // Unlike the login settings, this one applies at once.
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('vscptt.article.autoRefreshSeconds')) {
+        autoRefresh.restart();
+      }
+    }),
     connection.onDidChangeState(() => void showLoggedInContext()),
     vscode.window.createTreeView('vscptt.boards', {
       treeDataProvider: tree,
