@@ -24,6 +24,7 @@ describe('readSettings', () => {
         'connection.stepTimeoutMs': 8000,
         'connection.keepAliveSeconds': 45,
         'article.maxPages': 12,
+        'article.autoRefreshSeconds': 30,
         'search.maxSaved': 5,
         'preview.images': false,
         'cache.latestPageSeconds': 10,
@@ -40,6 +41,7 @@ describe('readSettings', () => {
       stepTimeoutMs: 8000,
       keepAliveSeconds: 45,
       articleMaxPages: 12,
+      articleAutoRefreshSeconds: 30,
       searchMaxSaved: 5,
       previewImages: false,
       cache: {
@@ -88,6 +90,20 @@ describe('readSettings', () => {
 
   it('keeps 0 as "keep-alive off"', () => {
     expect(readSettings(from({ 'connection.keepAliveSeconds': 0 })).keepAliveSeconds).toBe(0);
+  });
+
+  it.each([
+    [undefined, 0],
+    [0, 0],
+    [-1, 0],
+    ['abc', 0],
+    [2, 5],
+    [30, 30],
+    [12.6, 13],
+    [99999, 3600],
+  ])('reads article auto-refresh %s as %s seconds', (value, expected) => {
+    const s = readSettings(from({ 'article.autoRefreshSeconds': value }));
+    expect(s.articleAutoRefreshSeconds).toBe(expected);
   });
 
   it('reads exactly the keys it declares', () => {

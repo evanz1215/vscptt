@@ -375,6 +375,13 @@
           "maximum": 100,
           "description": "一篇文章最多讀幾個畫面（每個畫面約 22 行）。超過的部分不讀，並在文章開頭註明。下次登入時生效。"
         },
+        "vscptt.article.autoRefreshSeconds": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 3600,
+          "description": "文章分頁開著且看得到時，每隔多少秒重新讀取一次以顯示新推文。0 表示關閉；低於 5 會當作 5。修改後立即生效。"
+        },
         "vscptt.search.maxSaved": {
           "type": "number",
           "default": 10,

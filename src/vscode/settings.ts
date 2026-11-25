@@ -13,6 +13,8 @@ export interface VscpttSettings {
   keepAliveSeconds: number;
   /** Articles longer than this many screens are cut off. */
   articleMaxPages: number;
+  /** Seconds between re-reading a visible article tab to show new pushes; 0 is off. */
+  articleAutoRefreshSeconds: number;
   /** How many searches the "搜尋結果" group keeps. */
   searchMaxSaved: number;
   /** Show a picture when hovering an image link in an article. */
@@ -34,6 +36,7 @@ export const SETTING_KEYS = [
   'connection.stepTimeoutMs',
   'connection.keepAliveSeconds',
   'article.maxPages',
+  'article.autoRefreshSeconds',
   'search.maxSaved',
   'preview.images',
   'cache.latestPageSeconds',
@@ -50,6 +53,7 @@ export const DEFAULT_SETTINGS: VscpttSettings = {
   stepTimeoutMs: 5000,
   keepAliveSeconds: 30,
   articleMaxPages: 30,
+  articleAutoRefreshSeconds: 0,
   searchMaxSaved: 10,
   previewImages: true,
   cache: {
@@ -74,6 +78,9 @@ export function readSettings(get: (key: (typeof SETTING_KEYS)[number]) => unknow
   const d = DEFAULT_SETTINGS;
   const policy = get('login.duplicateSession');
   const keepAlive = number(get('connection.keepAliveSeconds'), d.keepAliveSeconds, 0, 600);
+  const autoRefresh = Math.round(
+    number(get('article.autoRefreshSeconds'), d.articleAutoRefreshSeconds, 0, 3600)
+  );
   return {
     transport: get('connection.transport') === 'ssh' ? 'ssh' : 'websocket',
     duplicateSession: POLICIES.includes(policy as DuplicateSessionPolicy)
@@ -85,6 +92,8 @@ export function readSettings(get: (key: (typeof SETTING_KEYS)[number]) => unknow
     // 0 turns the keep-alive off; anything shorter than 10 s would only add traffic.
     keepAliveSeconds: keepAlive === 0 ? 0 : Math.max(keepAlive, 10),
     articleMaxPages: Math.round(number(get('article.maxPages'), d.articleMaxPages, 1, 100)),
+    // 0 turns auto-refresh off; re-reading more often than every 5 s would flood PTT.
+    articleAutoRefreshSeconds: autoRefresh === 0 ? 0 : Math.max(autoRefresh, 5),
     searchMaxSaved: Math.round(number(get('search.maxSaved'), d.searchMaxSaved, 1, 30)),
     previewImages: get('preview.images') !== false,
     cache: {
