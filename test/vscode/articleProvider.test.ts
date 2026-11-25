@@ -201,6 +201,36 @@ describe('ArticleContentProvider', () => {
     expect(source.invalidated).toEqual(['Dev']);
   });
 
+  it.each([
+    ['succeeds', (d: { resolve: (a: Article) => void }) => d.resolve(article())],
+    ['fails', (d: { reject: (e: unknown) => void }) => d.reject(new ConnectionClosedError())],
+  ] as const)(
+    'isReading() is true only while a read is pending, and false after it %s',
+    async (_name, settle) => {
+      let resolve!: (a: Article) => void;
+      let reject!: (e: unknown) => void;
+      const source: ArticleSource = {
+        getArticle: () =>
+          new Promise<Article>((res, rej) => {
+            resolve = res;
+            reject = rej;
+          }),
+        invalidate: () => {},
+      };
+      const provider = new ArticleContentProvider(() => source);
+      const other = articleUri({ board: 'Dev', listNumber: 4 }, 'o');
+      expect(provider.isReading(uri)).toBe(false);
+
+      const pending = provider.provideTextDocumentContent(uri);
+      expect(provider.isReading(uri)).toBe(true);
+      expect(provider.isReading(other)).toBe(false);
+
+      settle({ resolve, reject });
+      await pending;
+      expect(provider.isReading(uri)).toBe(false);
+    }
+  );
+
   it('refresh() still redraws when there is no connection to forget anything on', () => {
     const provider = new ArticleContentProvider(() => {
       throw new ConnectionClosedError();

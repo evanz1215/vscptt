@@ -116,6 +116,7 @@ export class ArticleContentProvider
   private readonly morePushes = new vscode.EventEmitter<NewPushes>();
   readonly onDidFindNewPushes = this.morePushes.event;
   private readonly shown = new Map<string, ShownArticle>();
+  private readonly reading = new Set<string>();
 
   constructor(
     private readonly source: () => ArticleSource,
@@ -127,10 +128,11 @@ export class ArticleContentProvider
     if (!ref) {
       return renderArticleError('這個網址不是 vscptt 產生的文章位址。');
     }
+    const key = uri.toString();
+    this.reading.add(key);
     try {
       const article = await this.source().getArticle(ref);
       const text = renderArticle(article);
-      const key = uri.toString();
       const before = this.shown.get(key)?.article.pushes.length;
       const firstPushLine = text.split('\n').length - 1 - article.pushes.length;
       this.shown.set(key, { article, firstPushLine });
@@ -147,7 +149,14 @@ export class ArticleContentProvider
       const message = describeError(error);
       this.onError(message);
       return renderArticleError(message);
+    } finally {
+      this.reading.delete(key);
     }
+  }
+
+  /** True while the tab at `uri` is being read. */
+  isReading(uri: vscode.Uri): boolean {
+    return this.reading.has(uri.toString());
   }
 
   /** The article an open tab shows, once it has been read. */
