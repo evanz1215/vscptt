@@ -434,7 +434,8 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "package": "vsce package --no-dependencies",
-    "vscode:prepublish": "pnpm run build"
+    "vscode:prepublish": "pnpm run build",
+    "probe": "esbuild scripts/probe-article.ts --bundle --platform=node --format=cjs --outfile=node_modules/.cache/probe-article.cjs --log-level=warning && node --env-file=.env.local node_modules/.cache/probe-article.cjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
