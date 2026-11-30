@@ -24,6 +24,20 @@ export function buildPrompt(article: Article, mode: SummaryMode): string {
   return parts.join('\n\n');
 }
 
+export const AI_MODELS = ['haiku', 'sonnet', 'opus', 'default'] as const;
+export type AiModel = (typeof AI_MODELS)[number];
+
+/** Adds `--model` when the command runs Claude Code and does not pick a model itself; other CLIs are left alone. */
+export function withModel(command: string, model: AiModel): string {
+  const first = command.startsWith('"')
+    ? command.slice(1, command.indexOf('"', 1))
+    : command.split(/\s/)[0]!;
+  const isClaude = /(^|[\\/])claude(\.exe|\.cmd)?$/i.test(first);
+  return model === 'default' || !isClaude || /(^|\s)--model(\s|=|$)/.test(command)
+    ? command
+    : `${command} --model ${model}`;
+}
+
 export interface CancelToken {
   isCancellationRequested: boolean;
   onCancellationRequested(listener: () => void): { dispose(): void };

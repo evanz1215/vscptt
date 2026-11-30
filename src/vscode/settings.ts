@@ -1,5 +1,6 @@
 import type { PttServiceOptions } from '../core/service';
 import type { DuplicateSessionPolicy, SessionOptions } from '../core/session/session';
+import { AI_MODELS, type AiModel } from './aiSummary';
 
 export type TransportKind = 'websocket' | 'ssh';
 
@@ -21,6 +22,8 @@ export interface VscpttSettings {
   previewImages: boolean;
   /** Local command that reads an AI prompt on stdin and prints the summary. */
   aiCommand: string;
+  /** Claude model added to `aiCommand` when it runs Claude Code. */
+  aiModel: AiModel;
   cache: {
     latestPageSeconds: number;
     olderPageSeconds: number;
@@ -42,6 +45,7 @@ export const SETTING_KEYS = [
   'search.maxSaved',
   'preview.images',
   'ai.command',
+  'ai.model',
   'cache.latestPageSeconds',
   'cache.olderPageSeconds',
   'cache.articleSeconds',
@@ -60,6 +64,7 @@ export const DEFAULT_SETTINGS: VscpttSettings = {
   searchMaxSaved: 10,
   previewImages: true,
   aiCommand: 'claude -p',
+  aiModel: 'haiku',
   cache: {
     latestPageSeconds: 60,
     olderPageSeconds: 600,
@@ -82,6 +87,7 @@ export function readSettings(get: (key: (typeof SETTING_KEYS)[number]) => unknow
   const d = DEFAULT_SETTINGS;
   const policy = get('login.duplicateSession');
   const aiCommand = get('ai.command');
+  const aiModel = get('ai.model');
   const keepAlive = number(get('connection.keepAliveSeconds'), d.keepAliveSeconds, 0, 600);
   const autoRefresh = Math.round(
     number(get('article.autoRefreshSeconds'), d.articleAutoRefreshSeconds, 0, 3600)
@@ -102,6 +108,8 @@ export function readSettings(get: (key: (typeof SETTING_KEYS)[number]) => unknow
     searchMaxSaved: Math.round(number(get('search.maxSaved'), d.searchMaxSaved, 1, 30)),
     previewImages: get('preview.images') !== false,
     aiCommand: (typeof aiCommand === 'string' && aiCommand.trim()) || d.aiCommand,
+    // Only a known name may reach the shell command line.
+    aiModel: AI_MODELS.includes(aiModel as AiModel) ? (aiModel as AiModel) : d.aiModel,
     cache: {
       latestPageSeconds: number(
         get('cache.latestPageSeconds'),

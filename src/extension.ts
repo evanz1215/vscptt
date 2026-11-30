@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import type { Transport } from './core/transport/transport';
 import { ARTICLE_SCHEME, ArticleContentProvider } from './vscode/articleProvider';
+import { withModel } from './vscode/aiSummary';
 import { ArticleAutoRefresh } from './vscode/autoRefresh';
 import { BoardsTreeProvider } from './vscode/boardsTree';
 import { registerCommands } from './vscode/commands';
@@ -96,7 +97,10 @@ export function createExtension(
       store,
       ui,
       hostKeys,
-      aiCommand: () => currentSettings().aiCommand,
+      aiCommand: () => {
+        const s = currentSettings();
+        return withModel(s.aiCommand, s.aiModel);
+      },
     })
   );
 

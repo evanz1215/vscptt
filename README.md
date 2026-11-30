@@ -42,6 +42,7 @@
 | `vscptt.search.maxSaved`                                                                      | 10              | 「搜尋結果」最多保留幾組搜尋                                                                       |
 | `vscptt.preview.images`                                                                       | true            | 滑鼠停在文章裡的圖片連結上時顯示預覽（圖片由 VS Code 直接向圖片網站下載，對方會看到你的網路位址）  |
 | `vscptt.ai.command`                                                                           | `claude -p`     | AI 總結用的指令，內容從 stdin 傳入；只能在使用者設定修改（例如 `codex exec`、`ollama run <模型>`） |
+| `vscptt.ai.model`                                                                             | `haiku`         | 指令是 claude 時加上的模型：`haiku`、`sonnet`、`opus`，或 `default` 不指定                         |
 | `vscptt.cache.latestPageSeconds` / `olderPageSeconds` / `articleSeconds` / `favoritesSeconds` | 見 package.json | 各類快取秒數                                                                                       |
 
 ## 開發

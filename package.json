@@ -415,6 +415,24 @@
           "scope": "application",
           "description": "AI 摘要使用的指令，會在你的電腦上執行。文章與推文內容從標準輸入（stdin）傳給這個指令，並會送到該 CLI 背後的服務商。"
         },
+        "vscptt.ai.model": {
+          "type": "string",
+          "enum": [
+            "haiku",
+            "sonnet",
+            "opus",
+            "default"
+          ],
+          "enumDescriptions": [
+            "Haiku：最快、最省額度",
+            "Sonnet：品質與速度平衡",
+            "Opus：品質最好、最慢",
+            "不指定：用 Claude Code 自己的預設模型"
+          ],
+          "default": "haiku",
+          "scope": "application",
+          "description": "AI 摘要使用的 Claude 模型。只在 vscptt.ai.command 執行的是 claude 而且沒有自己寫 --model 時，才會加上 --model；其他 CLI 不受影響。"
+        },
         "vscptt.cache.latestPageSeconds": {
           "type": "number",
           "default": 60,

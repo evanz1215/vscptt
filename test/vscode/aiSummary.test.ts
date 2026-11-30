@@ -1,6 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import type { Article } from '../../src/core/models';
-import { buildPrompt, runAiCommand } from '../../src/vscode/aiSummary';
+import { buildPrompt, runAiCommand, withModel } from '../../src/vscode/aiSummary';
+
+describe('withModel', () => {
+  it.each([
+    ['claude -p', 'haiku', 'claude -p --model haiku'],
+    ['claude', 'opus', 'claude --model opus'],
+    [
+      'C:\\Users\\me\\.local\\bin\\claude.exe -p',
+      'sonnet',
+      'C:\\Users\\me\\.local\\bin\\claude.exe -p --model sonnet',
+    ],
+    [
+      '"C:\\Program Files\\x\\claude.cmd" -p',
+      'haiku',
+      '"C:\\Program Files\\x\\claude.cmd" -p --model haiku',
+    ],
+    ['claude -p --model opus', 'haiku', 'claude -p --model opus'],
+    ['claude -p --model=opus', 'haiku', 'claude -p --model=opus'],
+    ['claude -p', 'default', 'claude -p'],
+    ['codex exec', 'haiku', 'codex exec'],
+    ['ollama run claude', 'haiku', 'ollama run claude'],
+    ['claudette -p', 'haiku', 'claudette -p'],
+  ] as const)('%s + %s → %s', (command, model, expected) => {
+    expect(withModel(command, model)).toBe(expected);
+  });
+});
 
 const article: Article = {
   board: 'Gossiping',

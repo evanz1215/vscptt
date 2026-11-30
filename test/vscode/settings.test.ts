@@ -28,6 +28,7 @@ describe('readSettings', () => {
         'search.maxSaved': 5,
         'preview.images': false,
         'ai.command': 'codex exec',
+        'ai.model': 'sonnet',
         'cache.latestPageSeconds': 10,
         'cache.olderPageSeconds': 20,
         'cache.articleSeconds': 30,
@@ -46,6 +47,7 @@ describe('readSettings', () => {
       searchMaxSaved: 5,
       previewImages: false,
       aiCommand: 'codex exec',
+      aiModel: 'sonnet',
       cache: {
         latestPageSeconds: 10,
         olderPageSeconds: 20,
@@ -118,6 +120,16 @@ describe('readSettings', () => {
     expect(readSettings(from({ 'ai.command': value })).aiCommand).toBe(expected);
   });
 
+  it.each([
+    [undefined, 'haiku'],
+    ['opus', 'opus'],
+    ['default', 'default'],
+    ['gpt-5', 'haiku'],
+    ['haiku; rm -rf /', 'haiku'],
+  ])('reads AI model %j as %j', (value, expected) => {
+    expect(readSettings(from({ 'ai.model': value })).aiModel).toBe(expected);
+  });
+
   it('reads exactly the keys it declares', () => {
     const asked = new Set<string>();
     readSettings((key) => {
@@ -171,6 +183,11 @@ describe('settings that decide whether another connection is logged out', () => 
     expect(props['vscptt.ai.command']).toMatchObject({
       scope: 'application',
       default: 'claude -p',
+    });
+    expect(props['vscptt.ai.model']).toMatchObject({
+      scope: 'application',
+      default: 'haiku',
+      enum: ['haiku', 'sonnet', 'opus', 'default'],
     });
   });
 });
