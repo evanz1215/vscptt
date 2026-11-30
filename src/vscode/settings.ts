@@ -19,6 +19,8 @@ export interface VscpttSettings {
   searchMaxSaved: number;
   /** Show a picture when hovering an image link in an article. */
   previewImages: boolean;
+  /** Local command that reads an AI prompt on stdin and prints the summary. */
+  aiCommand: string;
   cache: {
     latestPageSeconds: number;
     olderPageSeconds: number;
@@ -39,6 +41,7 @@ export const SETTING_KEYS = [
   'article.autoRefreshSeconds',
   'search.maxSaved',
   'preview.images',
+  'ai.command',
   'cache.latestPageSeconds',
   'cache.olderPageSeconds',
   'cache.articleSeconds',
@@ -56,6 +59,7 @@ export const DEFAULT_SETTINGS: VscpttSettings = {
   articleAutoRefreshSeconds: 0,
   searchMaxSaved: 10,
   previewImages: true,
+  aiCommand: 'claude -p',
   cache: {
     latestPageSeconds: 60,
     olderPageSeconds: 600,
@@ -77,6 +81,7 @@ function number(value: unknown, fallback: number, min: number, max: number): num
 export function readSettings(get: (key: (typeof SETTING_KEYS)[number]) => unknown): VscpttSettings {
   const d = DEFAULT_SETTINGS;
   const policy = get('login.duplicateSession');
+  const aiCommand = get('ai.command');
   const keepAlive = number(get('connection.keepAliveSeconds'), d.keepAliveSeconds, 0, 600);
   const autoRefresh = Math.round(
     number(get('article.autoRefreshSeconds'), d.articleAutoRefreshSeconds, 0, 3600)
@@ -96,6 +101,7 @@ export function readSettings(get: (key: (typeof SETTING_KEYS)[number]) => unknow
     articleAutoRefreshSeconds: autoRefresh === 0 ? 0 : Math.max(autoRefresh, 5),
     searchMaxSaved: Math.round(number(get('search.maxSaved'), d.searchMaxSaved, 1, 30)),
     previewImages: get('preview.images') !== false,
+    aiCommand: (typeof aiCommand === 'string' && aiCommand.trim()) || d.aiCommand,
     cache: {
       latestPageSeconds: number(
         get('cache.latestPageSeconds'),

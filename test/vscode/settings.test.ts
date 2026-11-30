@@ -27,6 +27,7 @@ describe('readSettings', () => {
         'article.autoRefreshSeconds': 30,
         'search.maxSaved': 5,
         'preview.images': false,
+        'ai.command': 'codex exec',
         'cache.latestPageSeconds': 10,
         'cache.olderPageSeconds': 20,
         'cache.articleSeconds': 30,
@@ -44,6 +45,7 @@ describe('readSettings', () => {
       articleAutoRefreshSeconds: 30,
       searchMaxSaved: 5,
       previewImages: false,
+      aiCommand: 'codex exec',
       cache: {
         latestPageSeconds: 10,
         olderPageSeconds: 20,
@@ -106,6 +108,16 @@ describe('readSettings', () => {
     expect(s.articleAutoRefreshSeconds).toBe(expected);
   });
 
+  it.each([
+    [undefined, 'claude -p'],
+    ['', 'claude -p'],
+    ['  ', 'claude -p'],
+    [123, 'claude -p'],
+    ['  ollama run x  ', 'ollama run x'],
+  ])('reads AI command %j as %j', (value, expected) => {
+    expect(readSettings(from({ 'ai.command': value })).aiCommand).toBe(expected);
+  });
+
   it('reads exactly the keys it declares', () => {
     const asked = new Set<string>();
     readSettings((key) => {
@@ -155,5 +167,10 @@ describe('settings that decide whether another connection is logged out', () => 
     expect(props['vscptt.login.autoLogin']!.scope).toBe('application');
     // A cloned repository must not be able to switch the connection to SSH and get a host key trusted.
     expect(props['vscptt.connection.transport']!.scope).toBe('application');
+    // A cloned repository must not be able to choose which local command runs.
+    expect(props['vscptt.ai.command']).toMatchObject({
+      scope: 'application',
+      default: 'claude -p',
+    });
   });
 });

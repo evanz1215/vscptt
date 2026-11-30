@@ -394,6 +394,12 @@
           "default": true,
           "description": "滑鼠停在文章裡的圖片連結（直接的圖檔、Imgur、Gyazo）上時顯示預覽。圖片由 VS Code 直接向圖片網站下載，對方網站會看到你的網路位址；不想要時關閉。"
         },
+        "vscptt.ai.command": {
+          "type": "string",
+          "default": "claude -p",
+          "scope": "application",
+          "description": "AI 摘要使用的指令，會在你的電腦上執行。文章與推文內容從標準輸入（stdin）傳給這個指令，並會送到該 CLI 背後的服務商。"
+        },
         "vscptt.cache.latestPageSeconds": {
           "type": "number",
           "default": 60,
