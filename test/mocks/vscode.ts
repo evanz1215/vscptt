@@ -137,6 +137,7 @@ export enum ProgressLocation {
 
 export enum ViewColumn {
   Active = -1,
+  Beside = -2,
 }
 
 // ---- test control surface ----
@@ -169,6 +170,10 @@ interface MockState {
   revealedLines: number[];
   closeListeners: Set<Listener<{ uri: Uri }>>;
   openedDocuments: string[];
+  /** Untitled documents opened from content, e.g. an AI summary. */
+  untitledDocuments: Array<{ language?: string; content: string }>;
+  /** Options each showTextDocument call was given. */
+  shownOptions: unknown[];
   statusItems: StatusBarItem[];
   treeViews: Array<{ id: string; provider: unknown; disposed: boolean }>;
   configListeners: Set<Listener<{ affectsConfiguration(section: string): boolean }>>;
@@ -221,6 +226,8 @@ const fresh = (): MockState => ({
   revealedLines: [],
   closeListeners: new Set(),
   openedDocuments: [],
+  untitledDocuments: [],
+  shownOptions: [],
   statusItems: [],
   treeViews: [],
   configListeners: new Set(),
@@ -284,7 +291,8 @@ export const window = {
       reveal: async () => {},
     };
   },
-  async showTextDocument(doc: { uri: Uri; getText?: () => string }, _options?: unknown) {
+  async showTextDocument(doc: { uri: Uri; getText?: () => string }, options?: unknown) {
+    mock.shownOptions.push(options);
     mock.shownDocuments.push(doc.uri.toString());
     mock.shownUris.push(doc.uri);
     mock.shownTexts.push(doc.getText?.() ?? '');
@@ -294,8 +302,13 @@ export const window = {
       revealRange: (range: Range) => void mock.revealedLines.push(range.startLine),
     };
   },
-  async withProgress<T>(_options: unknown, task: () => Promise<T>): Promise<T> {
-    return task();
+  async withProgress<T>(
+    _options: unknown,
+    task: (progress: unknown, token: unknown) => Promise<T>
+  ): Promise<T> {
+    // A token that is never cancelled.
+    const token = { isCancellationRequested: false, onCancellationRequested: () => new Disposable() };
+    return task({ report() {} }, token);
   },
 };
 
@@ -337,7 +350,18 @@ export const workspace = {
     mock.contentProviders.set(scheme, provider);
     return new Disposable(() => mock.contentProviders.delete(scheme));
   },
-  async openTextDocument(uri: Uri) {
+  async openTextDocument(arg: Uri | { language?: string; content?: string }) {
+    if (!(arg instanceof Uri)) {
+      const content = arg.content ?? '';
+      mock.untitledDocuments.push({ language: arg.language, content });
+      const n = mock.untitledDocuments.length;
+      return {
+        uri: Uri.from({ scheme: 'untitled', path: `Untitled-${n}` }),
+        languageId: arg.language,
+        getText: () => content,
+      };
+    }
+    const uri = arg;
     const provider = mock.contentProviders.get(uri.scheme);
     if (!provider) {
       throw new Error(`no content provider for ${uri.scheme}`);

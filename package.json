@@ -152,6 +152,12 @@
         "icon": "$(filter)"
       },
       {
+        "command": "vscptt.summarizeArticle",
+        "title": "AI 總結文章／推文…",
+        "category": "PTT",
+        "icon": "$(sparkle)"
+      },
+      {
         "command": "vscptt.copyArticleId",
         "title": "複製文章代碼",
         "category": "PTT"
@@ -203,6 +209,10 @@
         },
         {
           "command": "vscptt.filterPushes",
+          "when": "resourceScheme == vscptt"
+        },
+        {
+          "command": "vscptt.summarizeArticle",
           "when": "resourceScheme == vscptt"
         }
       ],
@@ -305,6 +315,11 @@
           "command": "vscptt.searchSameTitle",
           "when": "resourceScheme == vscptt",
           "group": "1_ptt@1"
+        },
+        {
+          "command": "vscptt.summarizeArticle",
+          "when": "resourceScheme == vscptt",
+          "group": "1_ptt@2"
         }
       ]
     },

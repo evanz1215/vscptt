@@ -88,7 +88,16 @@ export function createExtension(
       { scheme: ARTICLE_SCHEME },
       new ImageHoverProvider(() => currentSettings().previewImages)
     ),
-    ...registerCommands({ connection, tree, articles, opened, store, ui, hostKeys })
+    ...registerCommands({
+      connection,
+      tree,
+      articles,
+      opened,
+      store,
+      ui,
+      hostKeys,
+      aiCommand: () => currentSettings().aiCommand,
+    })
   );
 
   void connection.autoLogin().catch(() => undefined);

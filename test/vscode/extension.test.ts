@@ -738,6 +738,96 @@ describe('the pushes of an open article', () => {
   });
 });
 
+describe('summarizing an open article with AI', () => {
+  const ECHO = 'node -e "process.stdin.pipe(process.stdout)"';
+
+  const openArticle = async () => {
+    const t = boot({
+      boards: {
+        Dev: [
+          {
+            id: 'M.1.A.001',
+            author: 'op',
+            title: '[討論] 人月神話',
+            body: ['mythical'],
+            pushes: [{ kind: '推', user: 'bob', text: 'first' }],
+          },
+        ],
+      },
+    });
+    await t.login();
+    mock.inputAnswers.push('https://www.ptt.cc/bbs/Dev/M.1.A.001.html');
+    await t.run('vscptt.openArticleByAddress');
+    return { t, uri: mock.shownUris.at(-1)! };
+  };
+
+  it('is in the "…" menu of article tabs and in the palette only there', () => {
+    const menus = manifest.contributes.menus as Record<
+      string,
+      Array<{ command: string; when: string; group?: string }>
+    >;
+    expect(menus['editor/title']!.find((m) => m.command === 'vscptt.summarizeArticle')).toEqual({
+      command: 'vscptt.summarizeArticle',
+      when: 'resourceScheme == vscptt',
+      group: '1_ptt@2',
+    });
+    expect(
+      menus.commandPalette!.find((m) => m.command === 'vscptt.summarizeArticle')?.when
+    ).toBe('resourceScheme == vscptt');
+  });
+
+  it('opens what the command printed as Markdown beside the article', async () => {
+    const { t, uri } = await openArticle();
+    mock.config.set('vscptt.ai.command', ECHO);
+    mock.quickPickAnswers.push('全部');
+    await t.run('vscptt.summarizeArticle', uri);
+
+    expect(mock.quickPickCalls.at(-1)).toEqual(['文章重點', '推文風向', '全部']);
+    expect(mock.untitledDocuments).toHaveLength(1);
+    const doc = mock.untitledDocuments[0]!;
+    expect(doc.language).toBe('markdown');
+    expect(doc.content).toContain('標題：[討論] 人月神話');
+    expect(doc.content).toContain('推 bob: first');
+    expect(mock.shownOptions.at(-1)).toEqual({
+      viewColumn: vscode.ViewColumn.Beside,
+      preview: false,
+    });
+  });
+
+  it('does nothing when the user backs out of the choice', async () => {
+    const { t, uri } = await openArticle();
+    mock.config.set('vscptt.ai.command', ECHO);
+    mock.quickPickAnswers.push(undefined);
+    await t.run('vscptt.summarizeArticle', uri);
+    expect(mock.untitledDocuments).toEqual([]);
+    expect(mock.messages.filter((m) => m.level === 'error')).toEqual([]);
+  });
+
+  it('asks for an article tab first when not in one', async () => {
+    const { t } = await openArticle();
+    const before = mock.quickPickCalls.length;
+    await t.run('vscptt.summarizeArticle', vscode.Uri.from({ scheme: 'file', path: '/x.md' }));
+    await t.run('vscptt.summarizeArticle');
+
+    expect(mock.messages.filter((m) => m.message.endsWith('請先開啟一篇文章。'))).toHaveLength(2);
+    expect(mock.quickPickCalls).toHaveLength(before);
+    expect(mock.untitledDocuments).toEqual([]);
+  });
+
+  it('shows the exit code and points at the setting when the command fails', async () => {
+    const { t, uri } = await openArticle();
+    mock.config.set('vscptt.ai.command', 'node -e "process.exit(2)"');
+    mock.quickPickAnswers.push('文章重點');
+    await t.run('vscptt.summarizeArticle', uri);
+
+    const errors = mock.messages.filter((m) => m.level === 'error');
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.message).toContain('結束碼 2');
+    expect(errors[0]!.message).toContain('vscptt.ai.command');
+    expect(mock.untitledDocuments).toEqual([]);
+  });
+});
+
 describe('the remembered SSH host key', () => {
   it('forgets it only after a confirmation, and says so when there is none', async () => {
     const t = boot();

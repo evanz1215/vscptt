@@ -9,6 +9,7 @@ import {
   articleUri,
   refFromUri,
 } from './articleProvider';
+import { buildPrompt, runAiCommand, type SummaryMode } from './aiSummary';
 import type { BoardsTreeProvider, TreeNode } from './boardsTree';
 import type { ConnectionManager, LoginUi } from './connection';
 import type { CredentialStore } from './credentialStore';
@@ -24,6 +25,8 @@ export interface CommandDeps {
   store: CredentialStore;
   ui: LoginUi;
   hostKeys: Pick<HostKeyStore, 'known' | 'forget'>;
+  /** The `vscptt.ai.command` setting, read when the command runs. */
+  aiCommand: () => string;
 }
 
 const CLEAR = '清除';
@@ -140,7 +143,7 @@ export const isPttArticleUrl = (url: string): boolean => ARTICLE_URL.test(url);
 
 /** Registers every command declared in package.json. */
 export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
-  const { connection, tree, articles, opened, store, ui, hostKeys } = deps;
+  const { connection, tree, articles, opened, store, ui, hostKeys, aiCommand } = deps;
   const register = (id: string, handler: (...args: unknown[]) => unknown) =>
     vscode.commands.registerCommand(id, handler);
 
@@ -384,6 +387,53 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       });
       if (pick) {
         await revealLine(tab, pick.line);
+      }
+    }),
+
+    register('vscptt.summarizeArticle', async (arg?: unknown) => {
+      const tab = articleTab(arg);
+      const shown = tab && articles.shownAt(tab);
+      if (!shown) {
+        ui.showInfo('請先開啟一篇文章。');
+        return;
+      }
+      const modes: Array<{ label: string; mode: SummaryMode }> = [
+        { label: '文章重點', mode: 'article' },
+        { label: '推文風向', mode: 'pushes' },
+        { label: '全部', mode: 'all' },
+      ];
+      const pick = await vscode.window.showQuickPick(modes, { placeHolder: '要總結什麼？' });
+      if (!pick) {
+        return;
+      }
+      if (pick.mode === 'pushes' && shown.article.pushes.length === 0) {
+        ui.showInfo('這篇文章沒有推文。');
+        return;
+      }
+      try {
+        const summary = await vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: '正在用 AI 總結…',
+            cancellable: true,
+          },
+          (_progress, token) =>
+            runAiCommand(aiCommand(), buildPrompt(shown.article, pick.mode), token)
+        );
+        const doc = await vscode.workspace.openTextDocument({
+          language: 'markdown',
+          content: summary,
+        });
+        await vscode.window.showTextDocument(doc, {
+          viewColumn: vscode.ViewColumn.Beside,
+          preview: false,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        // describeError would label this "unexpected"; the CLI's own message is what helps here.
+        if (message !== '已取消') {
+          ui.showError(`${message}。請確認 vscptt.ai.command 設定的指令可以執行。`);
+        }
       }
     }),
 

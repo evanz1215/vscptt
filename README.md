@@ -23,24 +23,26 @@
 6. 文章分頁：開頭有推、噓、→ 的統計；「篩選推文…」（分頁右上的漏斗）可只看某個人的推文並跳過去，原 PO 排第一；按「重新整理這篇文章」後，有新推文會提示，並可跳到第一則新推文。設定 `vscptt.article.autoRefreshSeconds` 後會定時重新讀取看得到的文章分頁，有新推文一樣會提示。
 7. 「搜尋同標題文章」（文章右鍵，或文章分頁的 … 選單）：去掉 `Re:`／`Fw:` 後用標題搜尋同一串。
 8. 搜尋：點看板旁的放大鏡（或「PTT: 搜尋看板…」），選標題關鍵字、作者或推文數（負數搜噓文數），結果會出現在「搜尋結果」群組，可載入更多、開文章、移除；登出時清除。
+9. 「AI 總結文章／推文…」（文章分頁右上的 … 選單）：用 `vscptt.ai.command`（預設 `claude -p`，需先安裝並登入 Claude Code）在本機執行，文章與推文從 stdin 傳入、會送到該 CLI 的服務商，結果開在旁邊的 Markdown 分頁。
 
 帳號在別處已登入時，只有你在對話框明確按「登出對方並登入」才會踢掉對方；預設保留對方連線。沒有自動重連，中斷後請用「PTT: 重新連線」。
 
 ### 設定（修改後下次登入生效）
 
-| 設定                                                                                          | 預設            | 說明                                                                                              |
-| --------------------------------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------- |
-| `vscptt.login.duplicateSession`                                                               | `ask`           | 重複登入時詢問或固定處理                                                                          |
-| `vscptt.connection.transport`                                                                 | `websocket`     | 連線方式：`websocket` 或 `ssh`（有些網路會擋 22 埠）                                              |
-| `vscptt.login.autoLogin`                                                                      | `false`         | 啟動時用已記住的帳密自動登入                                                                      |
-| `vscptt.connection.settleMs`                                                                  | 見 package.json | 畫面穩定等待毫秒                                                                                  |
-| `vscptt.connection.stepTimeoutMs`                                                             | 見 package.json | 單一步驟逾時                                                                                      |
-| `vscptt.connection.keepAliveSeconds`                                                          | 見 package.json | 保持連線間隔（0 關閉）                                                                            |
-| `vscptt.article.maxPages`                                                                     | 30              | 一篇文章最多讀幾個畫面                                                                            |
-| `vscptt.article.autoRefreshSeconds`                                                           | `0`             | 每隔幾秒自動重新讀取看得到的文章分頁（0 關閉，最少 5 秒）；改了立即生效                           |
-| `vscptt.search.maxSaved`                                                                      | 10              | 「搜尋結果」最多保留幾組搜尋                                                                      |
-| `vscptt.preview.images`                                                                       | true            | 滑鼠停在文章裡的圖片連結上時顯示預覽（圖片由 VS Code 直接向圖片網站下載，對方會看到你的網路位址） |
-| `vscptt.cache.latestPageSeconds` / `olderPageSeconds` / `articleSeconds` / `favoritesSeconds` | 見 package.json | 各類快取秒數                                                                                      |
+| 設定                                                                                          | 預設            | 說明                                                                                               |
+| --------------------------------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------- |
+| `vscptt.login.duplicateSession`                                                               | `ask`           | 重複登入時詢問或固定處理                                                                           |
+| `vscptt.connection.transport`                                                                 | `websocket`     | 連線方式：`websocket` 或 `ssh`（有些網路會擋 22 埠）                                               |
+| `vscptt.login.autoLogin`                                                                      | `false`         | 啟動時用已記住的帳密自動登入                                                                       |
+| `vscptt.connection.settleMs`                                                                  | 見 package.json | 畫面穩定等待毫秒                                                                                   |
+| `vscptt.connection.stepTimeoutMs`                                                             | 見 package.json | 單一步驟逾時                                                                                       |
+| `vscptt.connection.keepAliveSeconds`                                                          | 見 package.json | 保持連線間隔（0 關閉）                                                                             |
+| `vscptt.article.maxPages`                                                                     | 30              | 一篇文章最多讀幾個畫面                                                                             |
+| `vscptt.article.autoRefreshSeconds`                                                           | `0`             | 每隔幾秒自動重新讀取看得到的文章分頁（0 關閉，最少 5 秒）；改了立即生效                            |
+| `vscptt.search.maxSaved`                                                                      | 10              | 「搜尋結果」最多保留幾組搜尋                                                                       |
+| `vscptt.preview.images`                                                                       | true            | 滑鼠停在文章裡的圖片連結上時顯示預覽（圖片由 VS Code 直接向圖片網站下載，對方會看到你的網路位址）  |
+| `vscptt.ai.command`                                                                           | `claude -p`     | AI 總結用的指令，內容從 stdin 傳入；只能在使用者設定修改（例如 `codex exec`、`ollama run <模型>`） |
+| `vscptt.cache.latestPageSeconds` / `olderPageSeconds` / `articleSeconds` / `favoritesSeconds` | 見 package.json | 各類快取秒數                                                                                       |
 
 ## 開發
 
