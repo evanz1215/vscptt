@@ -13,7 +13,7 @@ describe('image hover', () => {
 
   it('shows the picture while the mouse is on the link', () => {
     const hover = provider.provideHover(doc(line), at(15));
-    expect(text(hover)).toBe('![](https://i.imgur.com/abc123.jpg)');
+    expect(text(hover)).toBe('![](https://i.imgur.com/abc123.jpg|width=240)');
     const link = 'https://imgur.com/abc123';
     const start = line.indexOf(link);
     expect(hover?.range).toMatchObject({
@@ -36,6 +36,6 @@ describe('image hover', () => {
 
   it('keeps parentheses from ending the Markdown link early', () => {
     const hover = provider.provideHover(doc('https://a.com/x(1).png'), at(5));
-    expect(text(hover)).toBe('![](https://a.com/x%281%29.png)');
+    expect(text(hover)).toBe('![](https://a.com/x%281%29.png|width=240)');
   });
 });
