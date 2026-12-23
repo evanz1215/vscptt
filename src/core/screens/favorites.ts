@@ -1,3 +1,4 @@
+import { CURSOR } from './boardList';
 import type { Lines } from './prompts';
 
 export interface FavoriteRow {
@@ -30,12 +31,12 @@ export function isHotBoardsScreen(lines: Lines): boolean {
 
 // `>     1 ˇ LoL          遊戲 ◎ [LoL] 八強賽 DK BLG    HOTsamhou6/co…`
 // The category is double-width, so columns after it do not line up with string indexes; use a pattern.
-const ROW = /^([> ])\s*(\d+)\s+(ˇ\s+)?(\S+)\s+(\S+)\s+◎\s*(.*?)\s*$/;
+const ROW = /^([>● ])\s*(\d+)\s+(ˇ\s+)?(\S+)\s+(\S+)\s+◎\s*(.*?)\s*$/;
 
 // pttbbs (mbbsd/board.c) draws a folder as `MyFavFolder  目錄 ◎<title>` and a separator as a run of dashes.
 const FOLDER_NAME = 'MyFavFolder';
 const FOLDER_CLASS = '目錄';
-const LINE = /^([> ])\s*(\d+)\s+(?:D\s+)?-{12}\s+-{12,}\s*$/;
+const LINE = /^([>● ])\s*(\d+)\s+(?:D\s+)?-{12}\s+-{12,}\s*$/;
 
 /** The number of the row the cursor is on, if it is on a row we recognise. */
 export function selectedNumber(lines: Lines): number | undefined {
@@ -52,7 +53,7 @@ export function parseFavorites(lines: Lines): FavoriteRow[] {
       const folder = m[4] === FOLDER_NAME && m[5] === FOLDER_CLASS;
       rows.push({
         screenRow: r,
-        selected: m[1] === '>',
+        selected: CURSOR.test(text),
         number: Number(m[2]),
         kind: folder ? 'folder' : 'board',
         unread: m[3] !== undefined,
@@ -66,7 +67,7 @@ export function parseFavorites(lines: Lines): FavoriteRow[] {
     if (line) {
       rows.push({
         screenRow: r,
-        selected: line[1] === '>',
+        selected: CURSOR.test(text),
         number: Number(line[2]),
         kind: 'line',
         unread: false,

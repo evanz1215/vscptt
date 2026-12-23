@@ -78,11 +78,14 @@ describe('login', () => {
     expect(transport.sent).toEqual(['nobody,\r']); // the password was never sent
   });
 
-  it('reports "please try later" as TooFrequentError', async () => {
-    const { session } = connect({ tryLater: true });
-    await expect(session.login(creds)).rejects.toBeInstanceOf(TooFrequentError);
-    expect(session.state).toBe('disconnected');
-  });
+  it.each([true, '[PTT] 登入太頻繁，請稍候幾秒再試。'])(
+    'reports a refused login (%s) as TooFrequentError',
+    async (tryLater) => {
+      const { session } = connect({ tryLater });
+      await expect(session.login(creds)).rejects.toBeInstanceOf(TooFrequentError);
+      expect(session.state).toBe('disconnected');
+    }
+  );
 
   it('presses Enter on the frequent-login notice and carries on', async () => {
     const { session, transport } = connect({ frequentNotice: true });

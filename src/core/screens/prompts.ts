@@ -15,7 +15,9 @@ export const isPasswordPrompt = (l: Lines): boolean => all(l).includes('請輸�
 
 export const isWrongPassword = (l: Lines): boolean => all(l).includes('密碼不對');
 export const isNoSuchAccount = (l: Lines): boolean => all(l).includes('無此帳號');
-export const isTryLater = (l: Lines): boolean => all(l).includes('請稍後再試');
+// The second one was seen live on 2026-12-23: "[PTT] 登入太頻繁，請稍候幾秒再試。", then PTT hangs up after 5 s.
+export const isTryLater = (l: Lines): boolean =>
+  all(l).includes('請稍後再試') || all(l).includes('登入太頻繁，請稍候');
 export const isFrequentLoginNotice = (l: Lines): boolean => all(l).includes('請勿頻繁登入');
 export const isDuplicateLoginPrompt = (l: Lines): boolean => all(l).includes('刪除其他重複登入');
 export const isDeleteAttemptsPrompt = (l: Lines): boolean => all(l).includes('刪除以上錯誤嘗試');

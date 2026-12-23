@@ -39,13 +39,16 @@ export interface FakeBbsOptions {
   duplicateLogin?: boolean;
   deleteAttempts?: boolean;
   frequentNotice?: boolean;
-  tryLater?: boolean;
+  /** Refuse the login: true for the older wording, or the text to show. */
+  tryLater?: boolean | string;
   /** Typed name -> board actually entered (PTT completes names loosely). */
   autocomplete?: Record<string, string>;
   /** `#` and a code leave the cursor where it was, with no notice (the case the `Q` check exists for). */
   aidJumpIgnored?: boolean;
   /** Send each screen in pieces a little apart, as SSH does (seen live 2026-11-05). */
   splitFrames?: boolean;
+  /** Draw the cursor as `●`, which also covers the column after it (seen live 2026-12-23). */
+  wideCursor?: boolean;
   /** Boards whose entry screen has a footer the client does not know (no 任意鍵). */
   oddWelcome?: string[];
   /** The hot boards (Ctrl-Z, t), in order; 'silent' ignores Ctrl-Z. */
@@ -202,6 +205,7 @@ export class FakeBbs {
       autocomplete: options.autocomplete ?? {},
       aidJumpIgnored: options.aidJumpIgnored ?? false,
       splitFrames: options.splitFrames ?? false,
+      wideCursor: options.wideCursor ?? false,
       oddWelcome: options.oddWelcome ?? [],
       hotBoards: options.hotBoards ?? [],
     };
@@ -365,7 +369,8 @@ export class FakeBbs {
         }
         if (this.options.tryLater) {
           this.mode = 'closed';
-          this.screen(['', '請稍後再試。']);
+          const text = this.options.tryLater;
+          this.screen(['', text === true ? '請稍後再試。' : text]);
           this.transport.serverClose({ code: 1000 });
           return;
         }
@@ -880,6 +885,10 @@ export class FakeBbs {
     return rows;
   }
 
+  private drawCursor(row: string): string {
+    return this.options.wideCursor && row.startsWith('>') ? `● ${row.slice(2)}` : row;
+  }
+
   private favoriteRows(): string[] {
     const rows = Array(24).fill('');
     rows[0] = '【看板列表】                     批踢踢實業坊';
@@ -901,7 +910,7 @@ export class FakeBbs {
       this.mode === 'hot'
         ? ' 看板列表  (→ )進入 (s)找看板 (/)搜尋 (← )回上層 (h)說明'
         : ' 我的最愛  (a)增加看板 (d)刪除 (g)新增目錄 (← )回上層 (h)說明';
-    return rows;
+    return rows.map((row) => this.drawCursor(row));
   }
 
   private listRows(): string[] {
@@ -922,7 +931,7 @@ export class FakeBbs {
         `${author.padEnd(12)} ${type} ${title}`;
     }
     rows[23] = ` ${this.searching ? '系列文章' : '文章列表'}  (^P)發表 (y)回應 (X)推文 (d)刪除 (→ )閱讀 (b)進板  (← )離開 (h)說明`;
-    return rows;
+    return rows.map((row) => this.drawCursor(row));
   }
 
   private articleRows(): string[] {

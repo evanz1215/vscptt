@@ -130,9 +130,9 @@ describe.skipIf(!live)('live PTT smoke test', () => {
       }
 
       expect(session.state).toBe('disconnected');
-      // WebSocket ends with code 1000; SSH has no codes and reports that the shell closed.
+      // WebSocket ends with code 1000, or 1005 (closed properly, no code given; seen since 2026-12-23); SSH has no codes and reports that the shell closed.
       expect(await session.closed).toMatchObject(
-        SSH ? { reason: 'bbs disconnected' } : { code: 1000 }
+        SSH ? { reason: 'bbs disconnected' } : { code: expect.toBeOneOf([1000, 1005]) }
       );
     }
   );

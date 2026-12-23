@@ -4,7 +4,7 @@ import type { Lines } from './prompts';
 export interface ListRow {
   /** Screen row, 3..22. */
   screenRow: number;
-  /** The `>` cursor is on this row. */
+  /** The cursor is on this row. */
   selected: boolean;
   /** Absent for pinned rows (they show ★ instead). */
   number?: number;
@@ -52,13 +52,16 @@ export const isSearchList = (lines: Lines): boolean => isBoardList(lines, 'searc
 
 export const sameBoard = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
+/** PTT draws the cursor of a list as `>` or, on some accounts, as `●` (seen live 2026-12-23). */
+export const CURSOR = /^[>●]/;
+
 /**
  * Fixed columns (verified on the live board list, 2026-11-03): cursor 0, number 1-6 (★ for pinned), mark 8,
  * push 9-10, date 11-15, author 17-28, type 30-31, title 33. Everything before the title is ASCII, so string
  * indexes equal screen columns here.
  */
 function parseRow(line: string, screenRow: number): ListRow | null {
-  const numberField = line.slice(1, 7);
+  const numberField = line.slice(1, 7); // `●` also covers column 1: see restoreNumber
   const isPinned = numberField.includes('★');
   const digits = /^\s*(\d+)\s*$/.exec(numberField);
   if (!isPinned && !digits) {
@@ -79,7 +82,7 @@ function parseRow(line: string, screenRow: number): ListRow | null {
 
   return {
     screenRow,
-    selected: line.startsWith('>'),
+    selected: CURSOR.test(line),
     number: isPinned ? undefined : Number(digits![1]),
     isPinned,
     mark: line.slice(8, 9).trim(),
@@ -89,6 +92,23 @@ function parseRow(line: string, screenRow: number): ListRow | null {
     kind,
     title,
   };
+}
+
+/**
+ * `●` is two columns wide and hides the first digit of a six-digit number: row 100100 reads `● 00100`. The rows
+ * are numbered one by one, so another row tells what it was. A row that does not agree with the digits that can
+ * be seen (a half-drawn screen) changes nothing.
+ */
+function restoreNumber(rows: ListRow[]): void {
+  const selected = rows.find((r) => r.selected && !r.isPinned);
+  const other = rows.find((r) => !r.selected && !r.isPinned);
+  if (!selected || !other) {
+    return;
+  }
+  const expected = other.number! + selected.screenRow - other.screenRow;
+  if (expected >= 100_000 && expected % 100_000 === selected.number) {
+    selected.number = expected;
+  }
 }
 
 export function parseBoardList(lines: Lines, mode: ListMode = 'normal'): BoardListScreen | null {
@@ -107,5 +127,6 @@ export function parseBoardList(lines: Lines, mode: ListMode = 'normal'): BoardLi
       rows.push(row);
     }
   }
+  restoreNumber(rows);
   return { board, rows, selected: rows.find((r) => r.selected) };
 }

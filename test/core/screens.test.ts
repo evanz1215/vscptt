@@ -43,6 +43,26 @@ describe('board list', () => {
     expect(isBoardList(screen('favorites'))).toBe(false);
   });
 
+  it('reads a list whose cursor is ●, which hides the first of six digits (live 2026-12-23)', () => {
+    const lines = screen('board_list_entry');
+    const row = (n: string) => `${n}   6 5/05 someone      R: [問卦] 標題`;
+    for (let r = 3; r <= 22; r++) {
+      lines[r] = '';
+    }
+    lines[3] = row(' 100099');
+    lines[4] = row('● 00100');
+    lines[5] = row(' 100101');
+    expect(parseBoardList(lines)!.rows.map((r) => r.number)).toEqual([100099, 100100, 100101]);
+    expect(parseBoardList(lines)!.selected).toMatchObject({ number: 100100, author: 'someone' });
+
+    lines[3] = row(' 100555'); // rows of an older page that do not agree: do not guess
+    expect(parseBoardList(lines)!.selected!.number).toBe(100);
+
+    lines[3] = row('●     1');
+    lines[4] = row('      2');
+    expect(parseBoardList(lines)!.selected!.number).toBe(1);
+  });
+
   it('reads every column of a normal row', () => {
     const row = entry.rows.find((r) => r.number === 36731)!;
     expect(row).toMatchObject({

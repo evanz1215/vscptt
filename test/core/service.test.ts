@@ -78,6 +78,34 @@ async function walk(service: PttService, boardName: string): Promise<BoardPage[]
   throw new Error('paging did not end');
 }
 
+describe('an account whose cursor is ● (found live 2026-12-23)', () => {
+  it('reads favorites with a folder, older pages, normal and pinned articles', async () => {
+    const pinned: FakeArticle = {
+      id: 'M.9.A.009',
+      author: 'mod',
+      title: '[公告] 置頂',
+      pinned: true,
+    };
+    const { service } = await setup(
+      { Dev: [...board(45), pinned] },
+      {
+        favorites: ['Dev', `${FOLDER}更多`],
+        bbs: { wideCursor: true, folders: { [`${FOLDER}更多`]: ['Dev'] } },
+      }
+    );
+    const favorites = await service.getFavorites();
+    expect(favorites.map((f) => f.kind)).toEqual(['board', 'folder']);
+    expect(favorites[1]!.entries).toHaveLength(1);
+
+    const pages = await walk(service, 'Dev');
+    expect(pages.flatMap((p) => p.articles)).toHaveLength(45);
+    const old = pages.at(-1)!.articles[0]!;
+    expect((await service.getArticle(old)).title).toBe(old.title);
+    const top = await service.getArticle({ board: 'Dev', isPinned: true, pinnedIndex: 0 });
+    expect(top.id).toBe('M.9.A.009');
+  });
+});
+
 describe('favorites', () => {
   it('lists the boards in order', async () => {
     const { service } = await setup(
