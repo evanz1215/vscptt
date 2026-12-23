@@ -1,6 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import { NotLoggedInError } from '../../src/core/errors';
+import type { PttService } from '../../src/core/service';
 import type { ConnectionState } from '../../src/vscode/connection';
 import { FakeUi, makeHarness } from './helpers';
 
@@ -334,7 +335,7 @@ describe('settings reach the session', () => {
       },
     });
     await h.manager.login();
-    const session = h.manager.service.session;
+    const { session } = h.manager.service as PttService;
     expect(session.settings).toMatchObject({
       settleMs: 120,
       stepTimeoutMs: 7000,

@@ -177,6 +177,7 @@ interface MockState {
   statusItems: StatusBarItem[];
   treeViews: Array<{ id: string; provider: unknown; disposed: boolean }>;
   configListeners: Set<Listener<{ affectsConfiguration(section: string): boolean }>>;
+  windowStateListeners: Set<Listener<{ focused: boolean }>>;
   /** What `window.visibleTextEditors` returns; tests set it. */
   visibleTextEditors: Array<{ document: { uri: Uri } }>;
 }
@@ -231,6 +232,7 @@ const fresh = (): MockState => ({
   statusItems: [],
   treeViews: [],
   configListeners: new Set(),
+  windowStateListeners: new Set(),
   visibleTextEditors: [],
 });
 
@@ -249,6 +251,10 @@ const record =
   };
 
 export const window = {
+  onDidChangeWindowState(listener: Listener<{ focused: boolean }>): Disposable {
+    mock.windowStateListeners.add(listener);
+    return new Disposable(() => mock.windowStateListeners.delete(listener));
+  },
   get visibleTextEditors(): Array<{ document: { uri: Uri } }> {
     return mock.visibleTextEditors;
   },

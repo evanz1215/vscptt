@@ -12,6 +12,7 @@ import { HostKeyStore } from './vscode/hostKeys';
 import { ImageHoverProvider } from './vscode/imageHover';
 import { OpenedBoards } from './vscode/openedBoards';
 import { type VscpttSettings, readSettings } from './vscode/settings';
+import { pipePath } from './vscode/share';
 import { StatusBarController } from './vscode/statusBar';
 import { VscodeLoginUi } from './vscode/ui';
 
@@ -42,6 +43,7 @@ export function createExtension(
     hostKeys,
     settings: currentSettings,
     connect: overrides.connect,
+    share: { path: pipePath(context.globalStorageUri.fsPath), secrets: context.secrets },
   });
 
   const opened = new OpenedBoards(context.globalState);
@@ -80,6 +82,12 @@ export function createExtension(
       }
     }),
     connection.onDidChangeState(() => void showLoggedInContext()),
+    // Another window may have logged in since this one was last used.
+    vscode.window.onDidChangeWindowState((e) => {
+      if (e.focused) {
+        void connection.attach();
+      }
+    }),
     vscode.window.createTreeView('vscptt.boards', {
       treeDataProvider: tree,
       showCollapseAll: true,

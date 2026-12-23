@@ -160,6 +160,7 @@ describe('esbuild bundle of the core modules', () => {
     const state = new Map<string, unknown>();
     activate({
       subscriptions: [],
+      globalStorageUri: { fsPath: 'bundle-test' },
       secrets: { get: async () => undefined, store: async () => {}, delete: async () => {} },
       globalState: {
         get: (k: string) => state.get(k),

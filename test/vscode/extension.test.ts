@@ -1,10 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import * as vscode from 'vscode';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aidFromId } from '../../src/core/aid';
 import { createExtension, deactivate } from '../../src/extension';
 import type { ArticleSummary } from '../../src/core/models';
 import type { BoardsTreeProvider, TreeNode } from '../../src/vscode/boardsTree';
+import { type PttReader, ShareHost, pipePath } from '../../src/vscode/share';
 import { DEFAULT_SETTINGS, SETTING_KEYS } from '../../src/vscode/settings';
 import { FakeBbs, type FakeArticle, type FakeBbsOptions } from '../fakes/fakeBbs';
 import type { FakeTransport } from '../fakes/fakeTransport';
@@ -13,6 +15,7 @@ import { mock } from '../mocks/vscode';
 const REMEMBER_PASSWORD = '記住帳號和密碼（存在 VS Code 的安全儲存空間）';
 const REMEMBER_NOTHING = '都不記住';
 const KICK = '登出對方並登入';
+const PASSWORD_KEY = 'vscptt.password';
 
 const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
 
@@ -38,6 +41,7 @@ function boot(bbsOptions: FakeBbsOptions = {}) {
   const secrets = new Map<string, string>();
   const state = new Map<string, unknown>();
   const context = {
+    globalStorageUri: { fsPath: `test-${randomUUID()}` }, // its own pipe
     subscriptions: [] as Array<{ dispose(): unknown }>,
     secrets: {
       get: async (k: string) => secrets.get(k),
@@ -95,6 +99,25 @@ function boot(bbsOptions: FakeBbsOptions = {}) {
 
 afterEach(async () => {
   await deactivate();
+});
+
+describe('another window that is already logged in', () => {
+  it('is joined when this window gets the focus', async () => {
+    const t = boot();
+    const host = (await ShareHost.open(
+      { path: pipePath(t.context.globalStorageUri.fsPath), secrets: t.context.secrets },
+      { reader: () => ({}) as PttReader, logout: () => {} }
+    ))!;
+    host.publish({ state: 'ready', username: 'alice' });
+    for (const listener of mock.windowStateListeners) {
+      listener({ focused: true });
+    }
+    await vi.waitFor(() => expect(mock.contexts.get('vscptt.loggedIn')).toBe(true));
+    expect(mock.statusItems[0]!.text).toContain('alice');
+    expect(t.transports).toHaveLength(0);
+    host.close('logout');
+    await vi.waitFor(() => expect(mock.contexts.get('vscptt.loggedIn')).toBe(false));
+  });
 });
 
 describe('what package.json declares matches what the code does', () => {
@@ -448,12 +471,12 @@ describe('credentials', () => {
   it('keeps the password only in secret storage, and only if the user chose to', async () => {
     const asked = boot({ users: { alice: SECRET } });
     await asked.login(SECRET, REMEMBER_PASSWORD);
-    expect([...asked.secrets.values()]).toEqual([SECRET]);
+    expect(asked.secrets.get(PASSWORD_KEY)).toBe(SECRET);
     expect(JSON.stringify([...asked.state.entries()])).not.toContain(SECRET);
 
     const declined = boot({ users: { alice: SECRET } });
     await declined.login(SECRET, REMEMBER_NOTHING);
-    expect(declined.secrets.size).toBe(0);
+    expect([...declined.secrets.values()]).not.toContain(SECRET);
   });
 
   it('clear credentials forgets them, after a confirmation', async () => {
@@ -461,11 +484,11 @@ describe('credentials', () => {
     await t.login(SECRET, REMEMBER_PASSWORD);
 
     await t.run('vscptt.clearCredentials'); // dialog dismissed: nothing happens
-    expect(t.secrets.size).toBe(1);
+    expect(t.secrets.has(PASSWORD_KEY)).toBe(true);
 
     mock.messageAnswers.push('清除');
     await t.run('vscptt.clearCredentials');
-    expect(t.secrets.size).toBe(0);
+    expect(t.secrets.has(PASSWORD_KEY)).toBe(false);
     expect(await t.extension.store.load()).toBeUndefined();
   });
 });
@@ -771,9 +794,9 @@ describe('summarizing an open article with AI', () => {
       when: 'resourceScheme == vscptt',
       group: '1_ptt@2',
     });
-    expect(
-      menus.commandPalette!.find((m) => m.command === 'vscptt.summarizeArticle')?.when
-    ).toBe('resourceScheme == vscptt');
+    expect(menus.commandPalette!.find((m) => m.command === 'vscptt.summarizeArticle')?.when).toBe(
+      'resourceScheme == vscptt'
+    );
   });
 
   it('opens what the command printed as Markdown beside the article', async () => {

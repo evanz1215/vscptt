@@ -1,5 +1,6 @@
 import { ConnectionManager, type LoginUi, type RememberChoice } from '../../src/vscode/connection';
 import { CredentialStore, type SavedLogin } from '../../src/vscode/credentialStore';
+import type { ShareOptions } from '../../src/vscode/share';
 import { DEFAULT_SETTINGS, type VscpttSettings } from '../../src/vscode/settings';
 import { FakeBbs, type FakeBbsOptions } from '../fakes/fakeBbs';
 import type { FakeTransport } from '../fakes/fakeTransport';
@@ -83,10 +84,13 @@ export function makeHarness(
     settings?: Partial<VscpttSettings>;
     ui?: FakeUi;
     shutdownTimeoutMs?: number;
+    share?: ShareOptions;
+    /** Use the storage of another harness, as two windows of one VS Code do. */
+    storage?: ReturnType<typeof memoryStore>;
   } = {}
 ): Harness {
   const ui = options.ui ?? new FakeUi();
-  const { store, secrets, state } = memoryStore();
+  const { store, secrets, state } = options.storage ?? memoryStore();
   const bbsList: FakeBbs[] = [];
   const transports: FakeTransport[] = [];
   const kinds: string[] = [];
@@ -109,6 +113,7 @@ export function makeHarness(
     store,
     settings: () => settings,
     shutdownTimeoutMs: options.shutdownTimeoutMs,
+    share: options.share,
   });
   return { manager, ui, store, secrets, state, bbs: bbsList, transports, kinds, settings };
 }

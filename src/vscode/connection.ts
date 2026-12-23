@@ -10,6 +10,14 @@ import type { CredentialStore, SavedLogin } from './credentialStore';
 import type { HostKeyStore } from './hostKeys';
 import { describeError } from './errorMessages';
 import {
+  type Goodbye,
+  type PttReader,
+  ShareHost,
+  ShareLink,
+  type ShareOptions,
+  joinOrHost,
+} from './share';
+import {
   type TransportKind,
   type VscpttSettings,
   toServiceOptions,
@@ -48,11 +56,19 @@ export interface ConnectionDeps {
   settings: () => VscpttSettings;
   /** How long shutdown() waits for a polite logout before giving up. */
   shutdownTimeoutMs?: number;
+  /** Shares the connection with the other VS Code windows. Without it this window always connects by itself. */
+  share?: ShareOptions;
 }
+
+/** Windows that lost their owner wait up to this long, so they do not all grab the pipe at once. */
+const TAKEOVER_SPREAD_MS = 300;
 
 /**
  * Owns the one PTT connection of the extension: logging in and out, noticing when it drops, and handing the
  * service to the views. It never types anything itself; that is the Session's job.
+ *
+ * With `share`, only one window has the connection (`host`); in the others `link` leads to that window and the
+ * state here follows its state.
  */
 export class ConnectionManager implements vscode.Disposable {
   private readonly changed = new vscode.EventEmitter<ConnectionState>();
@@ -64,6 +80,9 @@ export class ConnectionManager implements vscode.Disposable {
   private currentUser: string | undefined;
   private loginInFlight: Promise<boolean> | undefined;
   private closingOnPurpose = false;
+  private host: ShareHost | undefined;
+  private link: ShareLink | undefined;
+  private attaching: Promise<boolean> | undefined;
   private shuttingDown: Promise<void> | undefined;
 
   constructor(private readonly deps: ConnectionDeps) {}
@@ -78,11 +97,32 @@ export class ConnectionManager implements vscode.Disposable {
   }
 
   /** The service to read PTT with. Throws if there is no usable connection. */
-  get service(): PttService {
-    if (this.currentState !== 'ready' || !this.current) {
+  get service(): PttReader {
+    const reader = this.link?.reader ?? this.current;
+    if (this.currentState !== 'ready' || !reader) {
       throw new NotLoggedInError();
     }
-    return this.current;
+    return reader;
+  }
+
+  /** Uses another window's connection if there is one. Never connects to PTT, asks or shows anything. */
+  attach(): Promise<boolean> {
+    if (this.link) {
+      return Promise.resolve(true);
+    }
+    const { share } = this.deps;
+    if (!share || this.host || this.current || this.shuttingDown) {
+      return Promise.resolve(false);
+    }
+    this.attaching ??= ShareLink.open(share)
+      .then(
+        (link) => (link ? this.follow(link) : false),
+        () => false // the secret store is unavailable: no sharing
+      )
+      .finally(() => {
+        this.attaching = undefined;
+      });
+    return this.attaching;
   }
 
   /**
@@ -99,15 +139,22 @@ export class ConnectionManager implements vscode.Disposable {
         this.deps.ui.showError(describeError(error));
         return false;
       })
+      .then((ok) => {
+        if (!ok) {
+          this.setState('disconnected');
+          this.releaseHost(this.shuttingDown ? undefined : 'failed');
+        }
+        return ok;
+      })
       .finally(() => {
         this.loginInFlight = undefined;
       });
     return this.loginInFlight;
   }
 
-  /** Logs in with the remembered password when auto-login is on and there is one. */
+  /** Joins a window that is logged in; otherwise logs in if auto-login is on and a password is remembered. */
   async autoLogin(): Promise<void> {
-    if (!this.deps.settings().autoLogin) {
+    if ((await this.attach()) || !this.deps.settings().autoLogin) {
       return;
     }
     const saved = await this.deps.store.load();
@@ -116,24 +163,31 @@ export class ConnectionManager implements vscode.Disposable {
     }
   }
 
+  /** Logs out in every window that shares the connection. */
   async logout(): Promise<void> {
-    await this.closeConnection();
+    await this.closeConnection('logout');
   }
 
   /** Ends the current connection (politely) and logs in again. */
   async reconnect(): Promise<boolean> {
-    await this.closeConnection();
+    await this.closeConnection('logout');
     const saved = await this.deps.store.load();
     return this.login({ useSaved: Boolean(saved?.password) });
   }
 
-  /** Politely logs out, but never waits longer than `shutdownTimeoutMs`. Safe to call more than once. */
+  /**
+   * Politely logs out, but never waits longer than `shutdownTimeoutMs`. Safe to call more than once. A connection
+   * that belongs to another window is left alone; one that is ours is given up for another window to take over.
+   */
   shutdown(): Promise<void> {
     this.shuttingDown ??= (async () => {
+      await undefined; // let `shuttingDown` be set first: everything below looks at it
+      this.link?.close();
       const limit = new Promise<void>((resolve) =>
         setTimeout(resolve, this.deps.shutdownTimeoutMs ?? 4000).unref?.()
       );
       await Promise.race([this.closeConnection(), limit]);
+      this.releaseHost();
       this.session?.dispose();
       this.changed.dispose();
     })();
@@ -149,7 +203,76 @@ export class ConnectionManager implements vscode.Disposable {
   private setState(state: ConnectionState): void {
     if (state !== this.currentState) {
       this.currentState = state;
+      if (state !== 'disconnected') {
+        this.host?.publish({ state, username: this.currentUser }); // the end is told by releaseHost()
+      }
       this.changed.fire(state);
+    }
+  }
+
+  private releaseHost(bye?: Goodbye): void {
+    this.host?.close(bye);
+    this.host = undefined;
+  }
+
+  /** From now on this window uses the connection at the other end of `link`. */
+  private follow(link: ShareLink): boolean {
+    if (this.shuttingDown) {
+      link.close();
+      return false;
+    }
+    this.link = link;
+    link.watch(({ state, username }) => {
+      this.currentUser = username;
+      this.setState(state);
+    });
+    void link.closed.then((bye) => this.handleOwnerGone(link, bye));
+    return true;
+  }
+
+  /** Resolves true once the owner is logged in, false if it gives up or goes away first. */
+  private async followedLogin(link: ShareLink): Promise<boolean> {
+    if (this.currentState === 'ready') {
+      return true;
+    }
+    let subscription: vscode.Disposable | undefined;
+    const ready = new Promise<true>((resolve) => {
+      subscription = this.onDidChangeState((s) => s === 'ready' && resolve(true));
+    });
+    const outcome = await Promise.race([ready, link.closed]);
+    subscription?.dispose();
+    if (outcome === 'failed') {
+      this.deps.ui.showError('另一個 VS Code 視窗登入 PTT 沒有成功，請再試一次。');
+    }
+    return outcome === true;
+  }
+
+  private async handleOwnerGone(link: ShareLink, bye: Goodbye | undefined): Promise<void> {
+    if (this.link !== link) {
+      return;
+    }
+    this.link = undefined;
+    this.currentUser = undefined;
+    if (bye || this.closingOnPurpose || this.shuttingDown) {
+      this.setState('disconnected');
+      if (bye === 'lost' && !this.closingOnPurpose) {
+        await this.offerReconnect();
+      }
+      return;
+    }
+
+    // The owner's window was closed (or crashed). One of the windows left logs in again; the others join it.
+    this.setState('connecting');
+    await new Promise((resolve) => setTimeout(resolve, Math.random() * TAKEOVER_SPREAD_MS));
+    if (this.shuttingDown || this.link || this.current || this.loginInFlight) {
+      return; // the user was faster
+    }
+    const saved = await this.deps.store.load();
+    if (saved?.password) {
+      await this.login({ useSaved: true });
+    } else if (!(await this.attach()) && !this.loginInFlight) {
+      this.setState('disconnected');
+      await this.offerReconnect();
     }
   }
 
@@ -161,7 +284,10 @@ export class ConnectionManager implements vscode.Disposable {
   }
 
   private async doLogin(options: { useSaved?: boolean }): Promise<boolean> {
-    const { ui, store, settings } = this.deps;
+    const { ui, store, settings, share } = this.deps;
+    if (await this.attach()) {
+      return this.followedLogin(this.link!);
+    }
     const saved = await store.load();
 
     let credentials: { username: string; password: string } | undefined;
@@ -172,6 +298,18 @@ export class ConnectionManager implements vscode.Disposable {
       credentials = await ui.askCredentials(saved);
       if (!credentials) {
         return false; // cancelled
+      }
+    }
+
+    if (share) {
+      const handlers = { reader: () => this.service, logout: () => void this.logout() };
+      const found = await joinOrHost(share, handlers).catch(() => undefined); // no secret store: no sharing
+      if (found instanceof ShareLink) {
+        return this.follow(found) && this.followedLogin(found); // another window was faster
+      }
+      this.host = found;
+      if (this.shuttingDown) {
+        return false;
       }
     }
 
@@ -247,9 +385,26 @@ export class ConnectionManager implements vscode.Disposable {
     }
   }
 
-  private async closeConnection(): Promise<void> {
-    // A login that is still being set up would otherwise finish after we claimed to be logged out.
-    await this.loginInFlight?.catch(() => undefined);
+  private async closeConnection(bye?: Goodbye): Promise<void> {
+    if (!this.link) {
+      // A login that is still being set up would otherwise finish after we claimed to be logged out.
+      await this.loginInFlight?.catch(() => undefined);
+    }
+    const { link } = this;
+    if (link) {
+      this.closingOnPurpose = true;
+      if (bye) {
+        link.logout();
+      }
+      await link.closed;
+      this.closingOnPurpose = false;
+      if (this.link === link) {
+        this.link = undefined;
+        this.currentUser = undefined;
+        this.setState('disconnected');
+      }
+      return;
+    }
     const service = this.current;
     if (!service) {
       this.setState('disconnected');
@@ -267,6 +422,7 @@ export class ConnectionManager implements vscode.Disposable {
       this.currentUser = undefined;
       this.closingOnPurpose = false;
       this.setState('disconnected');
+      this.releaseHost(bye);
     }
   }
 
@@ -276,6 +432,11 @@ export class ConnectionManager implements vscode.Disposable {
     this.current = undefined;
     this.currentUser = undefined;
     this.setState('disconnected');
+    this.releaseHost('lost');
+    await this.offerReconnect();
+  }
+
+  private async offerReconnect(): Promise<void> {
     if ((await this.deps.ui.notifyDisconnected()) === 'reconnect') {
       const saved = await this.deps.store.load();
       await this.login({ useSaved: Boolean(saved?.password) });

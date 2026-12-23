@@ -27,6 +27,7 @@ describe.skipIf(!live)('live PTT through the extension', () => {
       const state = new Map<string, unknown>();
       const context = {
         subscriptions: [] as Array<{ dispose(): unknown }>,
+        globalStorageUri: { fsPath: 'live-ui-test' },
         secrets: { get: async () => undefined, store: async () => {}, delete: async () => {} },
         globalState: {
           get: <T>(k: string) => state.get(k) as T | undefined,
